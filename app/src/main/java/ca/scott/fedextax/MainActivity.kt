@@ -67,13 +67,13 @@ class MainActivity : ComponentActivity() {
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.WHITE)
+            setBackgroundColor(Color.rgb(18, 18, 18))
             setPadding(dp(12), dp(32), dp(12), dp(12))
         }
 
         status = TextView(this).apply {
             textSize = 16f
-            setTextColor(Color.BLACK)
+            setTextColor(Color.WHITE)
             text = "Point the camera at the 12-digit tracking number."
         }
         root.addView(status, LinearLayout.LayoutParams(-1, -2))
@@ -114,6 +114,8 @@ class MainActivity : ComponentActivity() {
             textSize = 24f
             gravity = Gravity.CENTER
             hint = "12 digits"
+            setTextColor(Color.WHITE)
+            setHintTextColor(Color.GRAY)
         }
         root.addView(num, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
 
