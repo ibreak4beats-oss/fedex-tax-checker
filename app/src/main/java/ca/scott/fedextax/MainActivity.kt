@@ -1,0 +1,285 @@
+package ca.scott.fedextax
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.text.InputType
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.view.inputmethod.InputMethodManager
+import android.webkit.WebView
+import android.widget.Button
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.ImageProxy
+import androidx.camera.core.Preview
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.view.PreviewView
+import androidx.core.content.ContextCompat
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import org.json.JSONTokener
+import java.util.concurrent.Executors
+
+class MainActivity : ComponentActivity() {
+
+    private val pageUrl = "https://c2p.clearance.fedex.com/duty-tax/ui/public/en-ca/payment/trknbr"
+
+    private lateinit var preview: PreviewView
+    private lateinit var web: WebView
+    private lateinit var status: TextView
+    private lateinit var banner: TextView
+    private lateinit var num: EditText
+
+    private val executor = Executors.newSingleThreadExecutor()
+    private val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+    private val handler = Handler(Looper.getMainLooper())
+    private var provider: ProcessCameraProvider? = null
+    private var analyzing = false
+    private var lastSeen: String? = null
+    private var runId = 0
+    private var attempts = 0
+    private var submitted = false
+
+    private val askCamera = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (ok) startScan() else status.text = "Camera permission denied. Type the number below instead."
+    }
+
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+    @SuppressLint("SetJavaScriptEnabled")
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.WHITE)
+            setPadding(dp(12), dp(32), dp(12), dp(12))
+        }
+
+        status = TextView(this).apply {
+            textSize = 16f
+            setTextColor(Color.BLACK)
+            text = "Point the camera at the 12-digit tracking number."
+        }
+        root.addView(status, LinearLayout.LayoutParams(-1, -2))
+
+        banner = TextView(this).apply {
+            textSize = 22f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            setPadding(dp(8), dp(16), dp(8), dp(16))
+            visibility = View.GONE
+        }
+        root.addView(banner, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+
+        val frame = FrameLayout(this)
+        preview = PreviewView(this)
+        web = WebView(this).apply {
+            visibility = View.GONE
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+        }
+        frame.addView(preview, ViewGroup.LayoutParams(-1, -1))
+        frame.addView(web, ViewGroup.LayoutParams(-1, -1))
+        root.addView(frame, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(8) })
+
+        num = EditText(this).apply {
+            inputType = InputType.TYPE_CLASS_NUMBER
+            textSize = 24f
+            gravity = Gravity.CENTER
+            hint = "12 digits"
+        }
+        root.addView(num, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val scanBtn = Button(this).apply { text = "Scan again"; setOnClickListener { ensureCamera() } }
+        val checkBtn = Button(this).apply { text = "Check"; setOnClickListener { check() } }
+        row.addView(scanBtn, LinearLayout.LayoutParams(0, -2, 1f))
+        row.addView(checkBtn, LinearLayout.LayoutParams(0, -2, 1f))
+        root.addView(row, LinearLayout.LayoutParams(-1, -2))
+
+        setContentView(root)
+        ensureCamera()
+    }
+
+    private fun ensureCamera() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+            startScan()
+        } else {
+            askCamera.launch(Manifest.permission.CAMERA)
+        }
+    }
+
+    private fun startScan() {
+        runId++
+        banner.visibility = View.GONE
+        web.visibility = View.GONE
+        preview.visibility = View.VISIBLE
+        status.text = "Point the camera at the 12-digit tracking number."
+        lastSeen = null
+        analyzing = true
+        val future = ProcessCameraProvider.getInstance(this)
+        future.addListener({
+            val p = future.get()
+            provider = p
+            val pv = Preview.Builder().build().also { it.setSurfaceProvider(preview.surfaceProvider) }
+            val an = ImageAnalysis.Builder()
+                .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                .build()
+            an.setAnalyzer(executor) { proxy -> analyze(proxy) }
+            p.unbindAll()
+            p.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, pv, an)
+        }, ContextCompat.getMainExecutor(this))
+    }
+
+    @androidx.camera.core.ExperimentalGetImage
+    private fun analyze(proxy: ImageProxy) {
+        val img = proxy.image
+        if (img == null || !analyzing) {
+            proxy.close()
+            return
+        }
+        val input = InputImage.fromMediaImage(img, proxy.imageInfo.rotationDegrees)
+        recognizer.process(input)
+            .addOnSuccessListener { t ->
+                val f = findNumber(t.text)
+                if (f != null) {
+                    if (f == lastSeen) runOnUiThread { found(f) } else lastSeen = f
+                }
+            }
+            .addOnCompleteListener { proxy.close() }
+    }
+
+    private fun findNumber(text: String): String? {
+        val re = Regex("(?<!\\d)(\\d{4})[ \\t]+(\\d{4})[ \\t]+(\\d{4})(?!\\d)")
+        for (line in text.split("\n")) {
+            val m = re.find(line)
+            if (m != null) return m.groupValues[1] + m.groupValues[2] + m.groupValues[3]
+        }
+        return null
+    }
+
+    private fun found(n: String) {
+        if (!analyzing) return
+        analyzing = false
+        provider?.unbindAll()
+        num.setText(n)
+        status.text = "Found a number. Make sure it matches your label, then tap Check."
+    }
+
+    private fun check() {
+        val n = num.text.toString().filter { it.isDigit() }
+        if (n.length != 12) {
+            Toast.makeText(this, "Need exactly 12 digits", Toast.LENGTH_SHORT).show()
+            return
+        }
+        analyzing = false
+        provider?.unbindAll()
+        (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(num.windowToken, 0)
+        runId++
+        val id = runId
+        attempts = 0
+        submitted = false
+        preview.visibility = View.GONE
+        web.visibility = View.VISIBLE
+        showBanner("Checking…", Color.GRAY)
+        status.text = "Looking up $n on the FedEx page."
+        web.loadUrl(pageUrl)
+        handler.postDelayed({ poll(id, n) }, 2500)
+    }
+
+    private fun showBanner(text: String, color: Int) {
+        banner.text = text
+        banner.setBackgroundColor(color)
+        banner.visibility = View.VISIBLE
+    }
+
+    private fun poll(id: Int, n: String) {
+        if (id != runId) return
+        attempts++
+        if (attempts > 45) {
+            showBanner("No answer. Look at the page below.", Color.DKGRAY)
+            return
+        }
+        web.evaluateJavascript("document.body ? document.body.innerText : ''") { raw ->
+            if (id != runId) return@evaluateJavascript
+            val text = decode(raw).uppercase()
+            val result = classify(text)
+            if (result != null) {
+                showBanner(result.first, result.second)
+                status.text = "Result for $n"
+                return@evaluateJavascript
+            }
+            if (!submitted) {
+                web.evaluateJavascript(fillJs(n)) { r ->
+                    if (r != null && r.contains("clicked")) submitted = true
+                }
+            }
+            handler.postDelayed({ poll(id, n) }, 800)
+        }
+    }
+
+    private fun decode(raw: String?): String {
+        if (raw == null) return ""
+        return try {
+            val v = JSONTokener(raw).nextValue()
+            if (v is String) v else ""
+        } catch (e: Exception) {
+            ""
+        }
+    }
+
+    private fun classify(t: String): Pair<String, Int>? = when {
+        t.contains("PAYMENT COMPLETED") || t.contains("ALREADY PAID") ->
+            Pair("PAID", Color.rgb(46, 125, 50))
+        t.contains("PAYMENT PENDING") ->
+            Pair("TAX OWING (payment pending)", Color.rgb(198, 40, 40))
+        t.contains("PAYMENT FAILED") ->
+            Pair("PAYMENT FAILED", Color.rgb(198, 40, 40))
+        t.contains("EXPIRED") ->
+            Pair("LINK EXPIRED", Color.rgb(239, 108, 0))
+        t.contains("PLEASE MAKE SURE THE TRACKING NUMBER") ->
+            Pair("NUMBER NOT FOUND. Check the digits.", Color.rgb(239, 108, 0))
+        else -> null
+    }
+
+    private fun fillJs(n: String): String = """
+        (function(n){
+          var inp=document.querySelector('input[placeholder*="racking" i]')||document.querySelector('input[type="text"]');
+          if(!inp) return 'noinput';
+          var setter=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;
+          if(inp.value!==n){
+            inp.focus(); setter.call(inp,n);
+            inp.dispatchEvent(new Event('input',{bubbles:true}));
+            inp.dispatchEvent(new Event('change',{bubbles:true}));
+            inp.dispatchEvent(new Event('blur',{bubbles:true}));
+            return 'filled';
+          }
+          var b=[].slice.call(document.querySelectorAll('button,input[type=submit],[role=button]')).filter(function(x){
+            return ((x.innerText||x.value||'').trim().toUpperCase()==='NEXT');
+          })[0];
+          if(!b) return 'nobutton';
+          if(b.disabled||b.getAttribute('aria-disabled')==='true') return 'disabled';
+          b.click(); return 'clicked';
+        })('$n')
+    """.trimIndent()
+
+    override fun onDestroy() {
+        super.onDestroy()
+        executor.shutdown()
+    }
+}
