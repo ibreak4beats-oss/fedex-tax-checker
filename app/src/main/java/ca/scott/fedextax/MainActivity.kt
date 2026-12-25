@@ -47,6 +47,9 @@ class MainActivity : ComponentActivity() {
     private lateinit var overlay: FrameLayout
     private lateinit var overlayCheck: CheckView
     private lateinit var num: EditText
+    private lateinit var rootView: LinearLayout
+    private val navy = Color.rgb(11, 31, 75)
+    private val purple = Color.rgb(77, 20, 140)
 
     private val executor = Executors.newSingleThreadExecutor()
     private val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
@@ -70,7 +73,7 @@ class MainActivity : ComponentActivity() {
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.rgb(18, 18, 18))
+            setBackgroundColor(navy)
             setPadding(dp(12), dp(32), dp(12), dp(12))
         }
 
@@ -130,19 +133,26 @@ class MainActivity : ComponentActivity() {
         val scanBtn = Button(this).apply {
             text = "Scan again"
             setTextColor(Color.rgb(255, 102, 0))
+            textSize = 20f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setShadowLayer(6f, 0f, 2f, Color.rgb(11, 31, 75))
             setBackgroundColor(Color.rgb(77, 20, 140))
             setOnClickListener { ensureCamera() }
         }
         val checkBtn = Button(this).apply {
             text = "Check"
             setTextColor(Color.rgb(255, 102, 0))
+            textSize = 20f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setShadowLayer(6f, 0f, 2f, Color.rgb(11, 31, 75))
             setBackgroundColor(Color.rgb(77, 20, 140))
             setOnClickListener { check() }
         }
-        row.addView(scanBtn, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
-        row.addView(checkBtn, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(6) })
+        row.addView(scanBtn, LinearLayout.LayoutParams(0, -2, 1f))
+        row.addView(checkBtn, LinearLayout.LayoutParams(0, -2, 1f))
         root.addView(row, LinearLayout.LayoutParams(-1, -2))
 
+        rootView = root
         val outer = FrameLayout(this)
         outer.addView(root, ViewGroup.LayoutParams(-1, -1))
         overlay = FrameLayout(this).apply {
@@ -154,7 +164,16 @@ class MainActivity : ComponentActivity() {
         overlay.addView(overlayCheck, ViewGroup.LayoutParams(-1, -1))
         outer.addView(overlay, ViewGroup.LayoutParams(-1, -1))
         setContentView(outer)
+        applyBg(navy)
         ensureCamera()
+    }
+
+    private fun applyBg(color: Int) {
+        rootView.setBackgroundColor(color)
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(color))
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
+        window.statusBarColor = color
+        window.navigationBarColor = color
     }
 
     private fun ensureCamera() {
@@ -167,6 +186,7 @@ class MainActivity : ComponentActivity() {
 
     private fun startScan() {
         runId++
+        applyBg(navy)
         banner.visibility = View.GONE
         resultView.visibility = View.GONE
         checkView.visibility = View.GONE
@@ -234,12 +254,13 @@ class MainActivity : ComponentActivity() {
         provider?.unbindAll()
         (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(num.windowToken, 0)
         runId++
+        applyBg(navy)
         val id = runId
         attempts = 0
         submitted = false
         preview.visibility = View.GONE
         web.visibility = View.VISIBLE
-        showBanner("Checking…", Color.BLACK)
+        showBanner("Checking…", navy)
         status.text = ""
         web.loadUrl(pageUrl)
         handler.postDelayed({ poll(id, n) }, 2500)
@@ -256,6 +277,7 @@ class MainActivity : ComponentActivity() {
         overlay.visibility = View.VISIBLE
         overlayCheck.play()
         handler.postDelayed({
+            applyBg(purple)
             overlay.animate().alpha(0f).setDuration(600).withEndAction {
                 overlay.visibility = View.GONE
             }.start()
