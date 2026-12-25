@@ -1,4 +1,4 @@
-packagepackage ca.scott.fedextax
+package ca.scott.fedextax
 
 import android.Manifest
 import android.annotation.SuppressLint
@@ -296,4 +296,4 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
         executor.shutdown()
     }
-} ca.s
+
