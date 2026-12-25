@@ -42,6 +42,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var web: WebView
     private lateinit var status: TextView
     private lateinit var banner: TextView
+    private lateinit var resultView: TextView
     private lateinit var num: EditText
 
     private val executor = Executors.newSingleThreadExecutor()
@@ -96,6 +97,16 @@ class MainActivity : ComponentActivity() {
         }
         frame.addView(preview, ViewGroup.LayoutParams(-1, -1))
         frame.addView(web, ViewGroup.LayoutParams(-1, -1))
+        resultView = TextView(this).apply {
+            textSize = 34f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+            setBackgroundColor(Color.GRAY)
+            isClickable = true
+            visibility = View.GONE
+        }
+        frame.addView(resultView, ViewGroup.LayoutParams(-1, -1))
         root.addView(frame, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(8) })
 
         num = EditText(this).apply {
@@ -128,6 +139,7 @@ class MainActivity : ComponentActivity() {
     private fun startScan() {
         runId++
         banner.visibility = View.GONE
+        resultView.visibility = View.GONE
         web.visibility = View.GONE
         preview.visibility = View.VISIBLE
         status.text = "Point the camera at the 12-digit tracking number."
@@ -198,22 +210,22 @@ class MainActivity : ComponentActivity() {
         preview.visibility = View.GONE
         web.visibility = View.VISIBLE
         showBanner("Checking…", Color.GRAY)
-        status.text = "Looking up $n on the FedEx page."
+        status.text = "Checking $n"
         web.loadUrl(pageUrl)
         handler.postDelayed({ poll(id, n) }, 2500)
     }
 
     private fun showBanner(text: String, color: Int) {
-        banner.text = text
-        banner.setBackgroundColor(color)
-        banner.visibility = View.VISIBLE
+        resultView.text = text
+        resultView.setBackgroundColor(color)
+        resultView.visibility = View.VISIBLE
     }
 
     private fun poll(id: Int, n: String) {
         if (id != runId) return
         attempts++
         if (attempts > 45) {
-            showBanner("No answer. Look at the page below.", Color.DKGRAY)
+            showBanner("No answer from FedEx. Tap Check to try again.", Color.DKGRAY)
             return
         }
         web.evaluateJavascript("document.body ? document.body.innerText : ''") { raw ->
@@ -221,14 +233,14 @@ class MainActivity : ComponentActivity() {
             val text = decode(raw).uppercase()
             val result = classify(text)
             if (result != null) {
-                showBanner(result.first, result.second)
-                status.text = "Result for $n"
+                showBanner(result.first + "\n\n" + n, result.second)
+                status.text = "Result for $n. Tap Scan again for another."
                 return@evaluateJavascript
             }
             if (!submitted || attempts % 4 == 0) {
                 web.evaluateJavascript(fillJs(n)) { r ->
                     val s = (r ?: "").trim('"')
-                    if (id == runId && banner.text.toString() == "Checking…") status.text = "Step: $s"
+                    if (id == runId && attempts > 12 && resultView.text.toString() == "Checking…") status.text = "Still trying… ($s)"
                     if (s.startsWith("tap:")) {
                         submitted = true
                         tap(s)
