@@ -73,7 +73,7 @@ class MainActivity : ComponentActivity() {
 
         status = TextView(this).apply {
             textSize = 16f
-            setTextColor(Color.WHITE)
+            setTextColor(Color.rgb(255, 102, 0))
             text = "Point the camera at the 12-digit tracking number."
         }
         root.addView(status, LinearLayout.LayoutParams(-1, -2))
@@ -81,7 +81,7 @@ class MainActivity : ComponentActivity() {
         banner = TextView(this).apply {
             textSize = 22f
             gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
+            setTextColor(Color.rgb(255, 102, 0))
             setPadding(dp(8), dp(16), dp(8), dp(16))
             visibility = View.GONE
         }
@@ -100,7 +100,7 @@ class MainActivity : ComponentActivity() {
         resultView = TextView(this).apply {
             textSize = 34f
             gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
+            setTextColor(Color.rgb(255, 102, 0))
             setPadding(dp(16), dp(16), dp(16), dp(16))
             setBackgroundColor(Color.GRAY)
             isClickable = true
@@ -114,16 +114,26 @@ class MainActivity : ComponentActivity() {
             textSize = 24f
             gravity = Gravity.CENTER
             hint = "12 digits"
-            setTextColor(Color.WHITE)
-            setHintTextColor(Color.GRAY)
+            setTextColor(Color.rgb(255, 102, 0))
+            setHintTextColor(Color.argb(140, 255, 102, 0))
         }
         root.addView(num, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
 
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val scanBtn = Button(this).apply { text = "Scan again"; setOnClickListener { ensureCamera() } }
-        val checkBtn = Button(this).apply { text = "Check"; setOnClickListener { check() } }
-        row.addView(scanBtn, LinearLayout.LayoutParams(0, -2, 1f))
-        row.addView(checkBtn, LinearLayout.LayoutParams(0, -2, 1f))
+        val scanBtn = Button(this).apply {
+            text = "Scan again"
+            setTextColor(Color.rgb(255, 102, 0))
+            setBackgroundColor(Color.rgb(77, 20, 140))
+            setOnClickListener { ensureCamera() }
+        }
+        val checkBtn = Button(this).apply {
+            text = "Check"
+            setTextColor(Color.rgb(255, 102, 0))
+            setBackgroundColor(Color.rgb(77, 20, 140))
+            setOnClickListener { check() }
+        }
+        row.addView(scanBtn, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
+        row.addView(checkBtn, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(6) })
         root.addView(row, LinearLayout.LayoutParams(-1, -2))
 
         setContentView(root)
@@ -211,8 +221,8 @@ class MainActivity : ComponentActivity() {
         submitted = false
         preview.visibility = View.GONE
         web.visibility = View.VISIBLE
-        showBanner("Checking…", Color.GRAY)
-        status.text = "Checking $n"
+        showBanner("Checking…", Color.BLACK)
+        status.text = ""
         web.loadUrl(pageUrl)
         handler.postDelayed({ poll(id, n) }, 2500)
     }
@@ -265,15 +275,15 @@ class MainActivity : ComponentActivity() {
 
     private fun classify(t: String): Pair<String, Int>? = when {
         t.contains("PAYMENT COMPLETED") || t.contains("ALREADY PAID") ->
-            Pair("PAID", Color.rgb(46, 125, 50))
+            Pair("PAID", Color.rgb(0, 80, 30))
         t.contains("PAYMENT PENDING") ->
-            Pair("TAX OWING (payment pending)", Color.rgb(198, 40, 40))
+            Pair("TAX OWING (payment pending)", Color.rgb(120, 0, 0))
         t.contains("PAYMENT FAILED") ->
-            Pair("PAYMENT FAILED", Color.rgb(198, 40, 40))
+            Pair("PAYMENT FAILED", Color.rgb(120, 0, 0))
         t.contains("EXPIRED") ->
-            Pair("LINK EXPIRED", Color.rgb(239, 108, 0))
+            Pair("LINK EXPIRED", Color.rgb(77, 20, 140))
         t.contains("PLEASE MAKE SURE THE TRACKING NUMBER") ->
-            Pair("NUMBER NOT FOUND. Check the digits.", Color.rgb(239, 108, 0))
+            Pair("NUMBER NOT FOUND. Check the digits.", Color.rgb(77, 20, 140))
         else -> null
     }
 
