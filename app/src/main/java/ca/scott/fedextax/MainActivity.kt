@@ -44,6 +44,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var banner: TextView
     private lateinit var resultView: TextView
     private lateinit var checkView: CheckView
+    private lateinit var overlay: FrameLayout
+    private lateinit var overlayCheck: CheckView
     private lateinit var num: EditText
 
     private val executor = Executors.newSingleThreadExecutor()
@@ -57,7 +59,7 @@ class MainActivity : ComponentActivity() {
     private var submitted = false
 
     private val askCamera = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-        if (ok) startScan() else status.text = "Camera permission denied. Type the number below instead."
+        if (ok) startScan() else status.text = "Camera permission denied."
     }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
@@ -118,6 +120,7 @@ class MainActivity : ComponentActivity() {
             textSize = 24f
             gravity = Gravity.CENTER
             hint = "12 digits"
+            visibility = View.GONE
             setTextColor(Color.WHITE)
             setHintTextColor(Color.GRAY)
         }
@@ -140,7 +143,17 @@ class MainActivity : ComponentActivity() {
         row.addView(checkBtn, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(6) })
         root.addView(row, LinearLayout.LayoutParams(-1, -2))
 
-        setContentView(root)
+        val outer = FrameLayout(this)
+        outer.addView(root, ViewGroup.LayoutParams(-1, -1))
+        overlay = FrameLayout(this).apply {
+            setBackgroundColor(Color.rgb(77, 20, 140))
+            isClickable = true
+            visibility = View.GONE
+        }
+        overlayCheck = CheckView(this)
+        overlay.addView(overlayCheck, ViewGroup.LayoutParams(-1, -1))
+        outer.addView(overlay, ViewGroup.LayoutParams(-1, -1))
+        setContentView(outer)
         ensureCamera()
     }
 
@@ -214,7 +227,7 @@ class MainActivity : ComponentActivity() {
     private fun check() {
         val n = num.text.toString().filter { it.isDigit() }
         if (n.length != 12) {
-            Toast.makeText(this, "Need exactly 12 digits", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Scan a 12-digit number first", Toast.LENGTH_SHORT).show()
             return
         }
         analyzing = false
@@ -237,7 +250,16 @@ class MainActivity : ComponentActivity() {
         resultView.setBackgroundColor(Color.rgb(77, 20, 140))
         resultView.visibility = View.VISIBLE
         checkView.visibility = View.VISIBLE
-        checkView.play()
+        checkView.finish()
+        overlay.animate().cancel()
+        overlay.alpha = 1f
+        overlay.visibility = View.VISIBLE
+        overlayCheck.play()
+        handler.postDelayed({
+            overlay.animate().alpha(0f).setDuration(600).withEndAction {
+                overlay.visibility = View.GONE
+            }.start()
+        }, 3000)
     }
 
     private fun showBanner(text: String, color: Int) {
@@ -367,8 +389,19 @@ class CheckView(ctx: android.content.Context) : View(ctx) {
         strokeCap = android.graphics.Paint.Cap.ROUND
         strokeJoin = android.graphics.Paint.Join.ROUND
     }
+
+    init {
+        setLayerType(View.LAYER_TYPE_SOFTWARE, null)
+    }
+
     private var progress = 0f
     private var animator: android.animation.ValueAnimator? = null
+
+    fun finish() {
+        animator?.cancel()
+        progress = 1f
+        invalidate()
+    }
 
     fun play() {
         animator?.cancel()
@@ -388,7 +421,6 @@ class CheckView(ctx: android.content.Context) : View(ctx) {
         if (fraction <= 0f) return
         val pm = android.graphics.PathMeasure(path, false)
         val seg = android.graphics.Path()
-        seg.rLineTo(0f, 0f)
         pm.getSegment(0f, pm.length * fraction.coerceAtMost(1f), seg, true)
         c.drawPath(seg, paint)
     }
