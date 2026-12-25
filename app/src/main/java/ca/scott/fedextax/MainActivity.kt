@@ -43,6 +43,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var status: TextView
     private lateinit var banner: TextView
     private lateinit var resultView: TextView
+    private lateinit var checkView: CheckView
     private lateinit var num: EditText
 
     private val executor = Executors.newSingleThreadExecutor()
@@ -108,6 +109,8 @@ class MainActivity : ComponentActivity() {
             visibility = View.GONE
         }
         frame.addView(resultView, ViewGroup.LayoutParams(-1, -1))
+        checkView = CheckView(this).apply { visibility = View.GONE }
+        frame.addView(checkView, ViewGroup.LayoutParams(-1, -1))
         root.addView(frame, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(8) })
 
         num = EditText(this).apply {
@@ -153,6 +156,7 @@ class MainActivity : ComponentActivity() {
         runId++
         banner.visibility = View.GONE
         resultView.visibility = View.GONE
+        checkView.visibility = View.GONE
         web.visibility = View.GONE
         preview.visibility = View.VISIBLE
         status.text = "Point the camera at the 12-digit tracking number."
@@ -228,7 +232,16 @@ class MainActivity : ComponentActivity() {
         handler.postDelayed({ poll(id, n) }, 2500)
     }
 
+    private fun showPaid() {
+        resultView.text = ""
+        resultView.setBackgroundColor(Color.rgb(77, 20, 140))
+        resultView.visibility = View.VISIBLE
+        checkView.visibility = View.VISIBLE
+        checkView.play()
+    }
+
     private fun showBanner(text: String, color: Int) {
+        checkView.visibility = View.GONE
         resultView.text = text
         resultView.setBackgroundColor(color)
         resultView.visibility = View.VISIBLE
@@ -246,7 +259,7 @@ class MainActivity : ComponentActivity() {
             val text = decode(raw).uppercase()
             val result = classify(text)
             if (result != null) {
-                showBanner(result.first + "\n\n" + n, result.second)
+                if (result.first == "PAID") showPaid() else showBanner(result.first + "\n\n" + n, result.second)
                 status.text = "Result for $n. Tap Scan again for another."
                 return@evaluateJavascript
             }
@@ -276,7 +289,7 @@ class MainActivity : ComponentActivity() {
 
     private fun classify(t: String): Pair<String, Int>? = when {
         t.contains("PAYMENT COMPLETED") || t.contains("ALREADY PAID") ->
-            Pair("PAID", Color.rgb(46, 125, 50))
+            Pair("PAID", Color.rgb(77, 20, 140))
         t.contains("PAYMENT PENDING") ->
             Pair("TAX OWING (payment pending)", Color.rgb(198, 40, 40))
         t.contains("PAYMENT FAILED") ->
@@ -344,5 +357,55 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         super.onDestroy()
         executor.shutdown()
+    }
+}
+
+class CheckView(ctx: android.content.Context) : View(ctx) {
+    private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        style = android.graphics.Paint.Style.STROKE
+        color = Color.rgb(255, 102, 0)
+        strokeCap = android.graphics.Paint.Cap.ROUND
+        strokeJoin = android.graphics.Paint.Join.ROUND
+    }
+    private var progress = 0f
+    private var animator: android.animation.ValueAnimator? = null
+
+    fun play() {
+        animator?.cancel()
+        progress = 0f
+        animator = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 1200
+            interpolator = android.view.animation.DecelerateInterpolator()
+            addUpdateListener {
+                progress = it.animatedValue as Float
+                invalidate()
+            }
+            start()
+        }
+    }
+
+    private fun drawPart(c: android.graphics.Canvas, path: android.graphics.Path, fraction: Float) {
+        if (fraction <= 0f) return
+        val pm = android.graphics.PathMeasure(path, false)
+        val seg = android.graphics.Path()
+        seg.rLineTo(0f, 0f)
+        pm.getSegment(0f, pm.length * fraction.coerceAtMost(1f), seg, true)
+        c.drawPath(seg, paint)
+    }
+
+    override fun onDraw(c: android.graphics.Canvas) {
+        val size = minOf(width, height) * 0.55f
+        val r = size / 2f
+        val cx = width / 2f
+        val cy = height / 2f
+        paint.strokeWidth = size * 0.07f
+        val circle = android.graphics.Path()
+        circle.addArc(cx - r, cy - r, cx + r, cy + r, -90f, 359.9f)
+        val check = android.graphics.Path()
+        check.moveTo(cx - r * 0.45f, cy + r * 0.02f)
+        check.lineTo(cx - r * 0.1f, cy + r * 0.38f)
+        check.lineTo(cx + r * 0.5f, cy - r * 0.3f)
+        drawPart(c, circle, progress / 0.6f)
+        drawPart(c, check, (progress - 0.6f) / 0.4f)
     }
 }
