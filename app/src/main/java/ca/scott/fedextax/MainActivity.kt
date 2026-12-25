@@ -50,6 +50,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var rootView: LinearLayout
     private val navy = Color.rgb(11, 31, 75)
     private val purple = Color.rgb(77, 20, 140)
+    private val orange = Color.rgb(255, 102, 0)
 
     private val executor = Executors.newSingleThreadExecutor()
     private val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
@@ -266,18 +267,21 @@ class MainActivity : ComponentActivity() {
         handler.postDelayed({ poll(id, n) }, 2500)
     }
 
-    private fun showPaid() {
+    private fun showMark(bg: Int, cross: Boolean, stroke: Int) {
         resultView.text = ""
-        resultView.setBackgroundColor(Color.rgb(77, 20, 140))
+        resultView.setBackgroundColor(bg)
         resultView.visibility = View.VISIBLE
+        checkView.setMark(cross, stroke)
         checkView.visibility = View.VISIBLE
         checkView.finish()
+        overlay.setBackgroundColor(bg)
+        overlayCheck.setMark(cross, stroke)
         overlay.animate().cancel()
         overlay.alpha = 1f
         overlay.visibility = View.VISIBLE
         overlayCheck.play()
         handler.postDelayed({
-            applyBg(purple)
+            applyBg(bg)
             overlay.animate().alpha(0f).setDuration(600).withEndAction {
                 overlay.visibility = View.GONE
             }.start()
@@ -303,7 +307,9 @@ class MainActivity : ComponentActivity() {
             val text = decode(raw).uppercase()
             val result = classify(text)
             if (result != null) {
-                if (result.first == "PAID") showPaid() else showBanner(result.first + "\n\n" + n, result.second)
+                if (result.first == "PAID") showMark(purple, false, orange)
+                else if (result.first.startsWith("NUMBER NOT FOUND")) showMark(orange, true, navy)
+                else showBanner(result.first + "\n\n" + n, result.second)
                 status.text = "Result for $n. Tap Scan again for another."
                 return@evaluateJavascript
             }
@@ -417,6 +423,14 @@ class CheckView(ctx: android.content.Context) : View(ctx) {
     }
 
     private var progress = 0f
+    private var cross = false
+
+    fun setMark(isCross: Boolean, stroke: Int) {
+        cross = isCross
+        paint.color = stroke
+        invalidate()
+    }
+
     private var animator: android.animation.ValueAnimator? = null
 
     fun finish() {
@@ -460,6 +474,17 @@ class CheckView(ctx: android.content.Context) : View(ctx) {
         check.lineTo(cx - r * 0.1f, cy + r * 0.38f)
         check.lineTo(cx + r * 0.5f, cy - r * 0.3f)
         drawPart(c, circle, progress / 0.6f)
-        drawPart(c, check, (progress - 0.6f) / 0.4f)
+        if (cross) {
+            val l1 = android.graphics.Path()
+            l1.moveTo(cx - r * 0.35f, cy - r * 0.35f)
+            l1.lineTo(cx + r * 0.35f, cy + r * 0.35f)
+            val l2 = android.graphics.Path()
+            l2.moveTo(cx + r * 0.35f, cy - r * 0.35f)
+            l2.lineTo(cx - r * 0.35f, cy + r * 0.35f)
+            drawPart(c, l1, (progress - 0.6f) / 0.2f)
+            drawPart(c, l2, (progress - 0.8f) / 0.2f)
+        } else {
+            drawPart(c, check, (progress - 0.6f) / 0.4f)
+        }
     }
 }
