@@ -228,7 +228,10 @@ class MainActivity : ComponentActivity() {
                 web.evaluateJavascript(fillJs(n)) { r ->
                     val s = (r ?: "").trim('"')
                     if (id == runId && banner.text.toString() == "Checking…") status.text = "Step: $s"
-                    if (s.contains("clicked")) submitted = true
+                    if (s.startsWith("tap:")) {
+                        submitted = true
+                        tap(s)
+                    }
                 }
             }
             handler.postDelayed({ poll(id, n) }, 800)
@@ -259,6 +262,26 @@ class MainActivity : ComponentActivity() {
         else -> null
     }
 
+    private fun tap(s: String) {
+        try {
+            val p = s.split(":")
+            val d = resources.displayMetrics.density
+            val x = p[1].toFloat() * d
+            val y = p[2].toFloat() * d
+            val t = android.os.SystemClock.uptimeMillis()
+            val down = android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, x, y, 0)
+            web.dispatchTouchEvent(down)
+            down.recycle()
+            handler.postDelayed({
+                val t2 = android.os.SystemClock.uptimeMillis()
+                val up = android.view.MotionEvent.obtain(t2 - 80, t2, android.view.MotionEvent.ACTION_UP, x, y, 0)
+                web.dispatchTouchEvent(up)
+                up.recycle()
+            }, 80)
+        } catch (e: Exception) {
+        }
+    }
+
     private fun fillJs(n: String): String = """
         (function(n){
           var inp=document.querySelector('input[placeholder*="racking" i]')||document.querySelector('input[type="text"]');
@@ -273,22 +296,22 @@ class MainActivity : ComponentActivity() {
             inp.dispatchEvent(new Event('blur',{bubbles:true}));
             return 'filled';
           }
+          function vis(x){var r=x.getBoundingClientRect();var cs=getComputedStyle(x);return r.width>0&&r.height>0&&cs.visibility!=='hidden'&&cs.display!=='none';}
           var all=[].slice.call(document.querySelectorAll('button,a,input[type=submit],input[type=button],[role=button],div,span'));
           var m=all.filter(function(x){return ((x.innerText||x.value||'').trim().toUpperCase()==='NEXT');});
           if(!m.length) return 'nobutton';
-          var pref=m.filter(function(x){return /^(BUTTON|A|INPUT)${'$'}/.test(x.tagName)||x.getAttribute('role')==='button';});
-          var b=pref.length?pref[0]:m[m.length-1];
+          var v=m.filter(vis);
+          if(!v.length) return 'nonevisible';
+          var pref=v.filter(function(x){return /^(BUTTON|A|INPUT)${'$'}/.test(x.tagName)||x.getAttribute('role')==='button';});
+          var b=pref.length?pref[0]:v[v.length-1];
           if(b.disabled||b.getAttribute('aria-disabled')==='true'){
             inp.dispatchEvent(new KeyboardEvent('keyup',{bubbles:true,key:'1'}));
             inp.dispatchEvent(new Event('blur',{bubbles:true}));
             return 'disabled';
           }
-          ['pointerdown','mousedown','pointerup','mouseup','click'].forEach(function(t){
-            b.dispatchEvent(new MouseEvent(t,{bubbles:true,cancelable:true,view:window}));
-          });
-          if(b.click) b.click();
-          inp.dispatchEvent(new KeyboardEvent('keydown',{bubbles:true,key:'Enter',keyCode:13}));
-          return 'clicked';
+          b.scrollIntoView({block:'center'});
+          var r=b.getBoundingClientRect();
+          return 'tap:'+Math.round(r.left+r.width/2)+':'+Math.round(r.top+r.height/2)+':'+b.tagName+':'+v.length+'/'+m.length;
         })('$n')
     """.trimIndent()
 
@@ -297,4 +320,3 @@ class MainActivity : ComponentActivity() {
         executor.shutdown()
     }
 }
-
