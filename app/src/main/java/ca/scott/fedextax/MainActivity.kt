@@ -92,6 +92,7 @@ class MainActivity : ComponentActivity() {
             visibility = View.GONE
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
+            webViewClient = android.webkit.WebViewClient()
         }
         frame.addView(preview, ViewGroup.LayoutParams(-1, -1))
         frame.addView(web, ViewGroup.LayoutParams(-1, -1))
