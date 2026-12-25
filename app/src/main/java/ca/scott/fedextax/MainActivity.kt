@@ -73,7 +73,8 @@ class MainActivity : ComponentActivity() {
 
         status = TextView(this).apply {
             textSize = 16f
-            setTextColor(Color.rgb(255, 102, 0))
+            setTextColor(Color.WHITE)
+            visibility = View.GONE
             text = "Point the camera at the 12-digit tracking number."
         }
         root.addView(status, LinearLayout.LayoutParams(-1, -2))
@@ -81,7 +82,7 @@ class MainActivity : ComponentActivity() {
         banner = TextView(this).apply {
             textSize = 22f
             gravity = Gravity.CENTER
-            setTextColor(Color.rgb(255, 102, 0))
+            setTextColor(Color.WHITE)
             setPadding(dp(8), dp(16), dp(8), dp(16))
             visibility = View.GONE
         }
@@ -100,7 +101,7 @@ class MainActivity : ComponentActivity() {
         resultView = TextView(this).apply {
             textSize = 34f
             gravity = Gravity.CENTER
-            setTextColor(Color.rgb(255, 102, 0))
+            setTextColor(Color.WHITE)
             setPadding(dp(16), dp(16), dp(16), dp(16))
             setBackgroundColor(Color.GRAY)
             isClickable = true
@@ -114,8 +115,8 @@ class MainActivity : ComponentActivity() {
             textSize = 24f
             gravity = Gravity.CENTER
             hint = "12 digits"
-            setTextColor(Color.rgb(255, 102, 0))
-            setHintTextColor(Color.argb(140, 255, 102, 0))
+            setTextColor(Color.WHITE)
+            setHintTextColor(Color.GRAY)
         }
         root.addView(num, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
 
@@ -275,15 +276,15 @@ class MainActivity : ComponentActivity() {
 
     private fun classify(t: String): Pair<String, Int>? = when {
         t.contains("PAYMENT COMPLETED") || t.contains("ALREADY PAID") ->
-            Pair("PAID", Color.rgb(0, 80, 30))
+            Pair("PAID", Color.rgb(46, 125, 50))
         t.contains("PAYMENT PENDING") ->
-            Pair("TAX OWING (payment pending)", Color.rgb(120, 0, 0))
+            Pair("TAX OWING (payment pending)", Color.rgb(198, 40, 40))
         t.contains("PAYMENT FAILED") ->
-            Pair("PAYMENT FAILED", Color.rgb(120, 0, 0))
+            Pair("PAYMENT FAILED", Color.rgb(198, 40, 40))
         t.contains("EXPIRED") ->
-            Pair("LINK EXPIRED", Color.rgb(77, 20, 140))
+            Pair("LINK EXPIRED", Color.rgb(239, 108, 0))
         t.contains("PLEASE MAKE SURE THE TRACKING NUMBER") ->
-            Pair("NUMBER NOT FOUND. Check the digits.", Color.rgb(77, 20, 140))
+            Pair("NUMBER NOT FOUND. Check the digits.", Color.rgb(239, 108, 0))
         else -> null
     }
 
