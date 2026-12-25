@@ -1,4 +1,4 @@
-package ca.scott.fedextax
+packagepackage ca.scott.fedextax
 
 import android.Manifest
 import android.annotation.SuppressLint
@@ -224,9 +224,11 @@ class MainActivity : ComponentActivity() {
                 status.text = "Result for $n"
                 return@evaluateJavascript
             }
-            if (!submitted) {
+            if (!submitted || attempts % 4 == 0) {
                 web.evaluateJavascript(fillJs(n)) { r ->
-                    if (r != null && r.contains("clicked")) submitted = true
+                    val s = (r ?: "").trim('"')
+                    if (id == runId && banner.text.toString() == "Checking…") status.text = "Step: $s"
+                    if (s.contains("clicked")) submitted = true
                 }
             }
             handler.postDelayed({ poll(id, n) }, 800)
@@ -265,16 +267,28 @@ class MainActivity : ComponentActivity() {
           if(inp.value!==n){
             inp.focus(); setter.call(inp,n);
             inp.dispatchEvent(new Event('input',{bubbles:true}));
+            inp.dispatchEvent(new KeyboardEvent('keydown',{bubbles:true,key:'0'}));
+            inp.dispatchEvent(new KeyboardEvent('keyup',{bubbles:true,key:'0'}));
             inp.dispatchEvent(new Event('change',{bubbles:true}));
             inp.dispatchEvent(new Event('blur',{bubbles:true}));
             return 'filled';
           }
-          var b=[].slice.call(document.querySelectorAll('button,input[type=submit],[role=button]')).filter(function(x){
-            return ((x.innerText||x.value||'').trim().toUpperCase()==='NEXT');
-          })[0];
-          if(!b) return 'nobutton';
-          if(b.disabled||b.getAttribute('aria-disabled')==='true') return 'disabled';
-          b.click(); return 'clicked';
+          var all=[].slice.call(document.querySelectorAll('button,a,input[type=submit],input[type=button],[role=button],div,span'));
+          var m=all.filter(function(x){return ((x.innerText||x.value||'').trim().toUpperCase()==='NEXT');});
+          if(!m.length) return 'nobutton';
+          var pref=m.filter(function(x){return /^(BUTTON|A|INPUT)${'$'}/.test(x.tagName)||x.getAttribute('role')==='button';});
+          var b=pref.length?pref[0]:m[m.length-1];
+          if(b.disabled||b.getAttribute('aria-disabled')==='true'){
+            inp.dispatchEvent(new KeyboardEvent('keyup',{bubbles:true,key:'1'}));
+            inp.dispatchEvent(new Event('blur',{bubbles:true}));
+            return 'disabled';
+          }
+          ['pointerdown','mousedown','pointerup','mouseup','click'].forEach(function(t){
+            b.dispatchEvent(new MouseEvent(t,{bubbles:true,cancelable:true,view:window}));
+          });
+          if(b.click) b.click();
+          inp.dispatchEvent(new KeyboardEvent('keydown',{bubbles:true,key:'Enter',keyCode:13}));
+          return 'clicked';
         })('$n')
     """.trimIndent()
 
@@ -282,4 +296,4 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
         executor.shutdown()
     }
-}
+} ca.s
