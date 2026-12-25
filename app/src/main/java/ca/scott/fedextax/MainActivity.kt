@@ -296,4 +296,5 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
         executor.shutdown()
     }
+}
 
