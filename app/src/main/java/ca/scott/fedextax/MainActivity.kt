@@ -48,6 +48,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var overlayCheck: CheckView
     private lateinit var num: EditText
     private lateinit var rootView: LinearLayout
+    private lateinit var scanBtn: Button
+    private lateinit var checkBtn: Button
     private val navy = Color.rgb(11, 31, 75)
     private val purple = Color.rgb(77, 20, 140)
     private val orange = Color.rgb(255, 102, 0)
@@ -131,7 +133,7 @@ class MainActivity : ComponentActivity() {
         root.addView(num, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
 
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val scanBtn = Button(this).apply {
+        scanBtn = Button(this).apply {
             text = "Scan again"
             setTextColor(Color.rgb(255, 102, 0))
             textSize = 20f
@@ -140,7 +142,7 @@ class MainActivity : ComponentActivity() {
             setBackgroundColor(Color.rgb(77, 20, 140))
             setOnClickListener { ensureCamera() }
         }
-        val checkBtn = Button(this).apply {
+        checkBtn = Button(this).apply {
             text = "Check"
             setTextColor(Color.rgb(255, 102, 0))
             textSize = 20f
@@ -169,6 +171,14 @@ class MainActivity : ComponentActivity() {
         ensureCamera()
     }
 
+    private fun styleButtons(solid: Boolean, textColor: Int) {
+        val bg = if (solid) purple else Color.TRANSPARENT
+        scanBtn.setBackgroundColor(bg)
+        checkBtn.setBackgroundColor(bg)
+        scanBtn.setTextColor(textColor)
+        checkBtn.setTextColor(textColor)
+    }
+
     private fun applyBg(color: Int) {
         rootView.setBackgroundColor(color)
         window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(color))
@@ -188,6 +198,7 @@ class MainActivity : ComponentActivity() {
     private fun startScan() {
         runId++
         applyBg(navy)
+        styleButtons(true, orange)
         banner.visibility = View.GONE
         resultView.visibility = View.GONE
         checkView.visibility = View.GONE
@@ -268,6 +279,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun showMark(bg: Int, cross: Boolean, stroke: Int) {
+        styleButtons(false, if (cross) purple else orange)
         resultView.text = ""
         resultView.setBackgroundColor(bg)
         resultView.visibility = View.VISIBLE
@@ -289,6 +301,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun showBanner(text: String, color: Int) {
+        styleButtons(false, orange)
         checkView.visibility = View.GONE
         resultView.text = text
         resultView.setBackgroundColor(color)
@@ -308,7 +321,7 @@ class MainActivity : ComponentActivity() {
             val result = classify(text)
             if (result != null) {
                 if (result.first == "PAID") showMark(purple, false, orange)
-                else if (result.first.startsWith("NUMBER NOT FOUND")) showMark(orange, true, navy)
+                else if (result.first.startsWith("NUMBER NOT FOUND")) showMark(orange, true, purple)
                 else showBanner(result.first + "\n\n" + n, result.second)
                 status.text = "Result for $n. Tap Scan again for another."
                 return@evaluateJavascript
