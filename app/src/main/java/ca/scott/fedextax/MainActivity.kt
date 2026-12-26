@@ -447,10 +447,8 @@ class CheckView(ctx: android.content.Context) : View(ctx) {
 
 class ArrowView(ctx: android.content.Context) : View(ctx) {
     private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-        style = android.graphics.Paint.Style.STROKE
+        style = android.graphics.Paint.Style.FILL
         color = Color.rgb(255, 102, 0)
-        strokeCap = android.graphics.Paint.Cap.ROUND
-        strokeJoin = android.graphics.Paint.Join.ROUND
     }
     private var pulse = 1f
     private var animator: android.animation.ValueAnimator? = null
@@ -482,16 +480,23 @@ class ArrowView(ctx: android.content.Context) : View(ctx) {
     }
 
     override fun onDraw(c: android.graphics.Canvas) {
-        val size = minOf(width, height) * 0.4f
+        val u = minOf(width, height) * 0.5f
         val cx = width / 2f
         val cy = height / 2f
-        paint.strokeWidth = size * 0.12f
         paint.alpha = (255 * pulse).toInt()
+        paint.pathEffect = android.graphics.CornerPathEffect(u * 0.04f)
+        val a = android.graphics.Path()
+        a.moveTo(cx - u * 0.5f, cy - u * 0.17f)
+        a.lineTo(cx + u * 0.02f, cy - u * 0.17f)
+        a.lineTo(cx + u * 0.02f, cy - u * 0.47f)
+        a.lineTo(cx + u * 0.5f, cy)
+        a.lineTo(cx + u * 0.02f, cy + u * 0.47f)
+        a.lineTo(cx + u * 0.02f, cy + u * 0.17f)
+        a.lineTo(cx - u * 0.5f, cy + u * 0.17f)
+        a.close()
         c.save()
         c.scale(pulse, pulse, cx, cy)
-        c.drawLine(cx - size * 0.5f, cy, cx + size * 0.5f, cy, paint)
-        c.drawLine(cx + size * 0.5f, cy, cx + size * 0.1f, cy - size * 0.4f, paint)
-        c.drawLine(cx + size * 0.5f, cy, cx + size * 0.1f, cy + size * 0.4f, paint)
+        c.drawPath(a, paint)
         c.restore()
     }
 }
