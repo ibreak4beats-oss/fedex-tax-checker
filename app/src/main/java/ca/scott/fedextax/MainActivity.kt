@@ -48,6 +48,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var status: TextView
     private lateinit var resultView: TextView
     private lateinit var checkView: CheckView
+    private lateinit var arrowView: ArrowView
     private lateinit var num: EditText
     private val navy = Color.rgb(11, 31, 75)
     private val orange = Color.rgb(255, 102, 0)
@@ -126,6 +127,8 @@ class MainActivity : ComponentActivity() {
         frame.addView(resultView, ViewGroup.LayoutParams(-1, -1))
         checkView = CheckView(this).apply { visibility = View.GONE }
         frame.addView(checkView, ViewGroup.LayoutParams(-1, -1))
+        arrowView = ArrowView(this).apply { visibility = View.GONE }
+        frame.addView(arrowView, ViewGroup.LayoutParams(-1, -1))
         root.addView(frame, LinearLayout.LayoutParams(-1, 0, 1f))
 
         num = EditText(this).apply {
@@ -181,6 +184,7 @@ class MainActivity : ComponentActivity() {
         runId++
         resultView.visibility = View.GONE
         checkView.visibility = View.GONE
+        arrowView.stop()
         web.visibility = View.GONE
         preview.visibility = View.VISIBLE
         status.text = "Point the camera at the 12-digit tracking number."
@@ -250,13 +254,22 @@ class MainActivity : ComponentActivity() {
         submitted = false
         preview.visibility = View.GONE
         web.visibility = View.VISIBLE
-        showBanner("Checking…")
+        showChecking()
         status.text = ""
         web.loadUrl(pageUrl)
         handler.postDelayed({ poll(id, n) }, 2500)
     }
 
+    private fun showChecking() {
+        checkView.visibility = View.GONE
+        resultView.text = ""
+        resultView.setBackgroundColor(navy)
+        resultView.visibility = View.VISIBLE
+        arrowView.start()
+    }
+
     private fun showMark(cross: Boolean) {
+        arrowView.stop()
         resultView.text = ""
         resultView.setBackgroundColor(navy)
         resultView.visibility = View.VISIBLE
@@ -265,6 +278,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun showBanner(text: String) {
+        arrowView.stop()
         checkView.visibility = View.GONE
         resultView.text = text
         resultView.setBackgroundColor(navy)
@@ -292,7 +306,7 @@ class MainActivity : ComponentActivity() {
             if (!submitted || attempts % 4 == 0) {
                 web.evaluateJavascript(fillJs(n)) { r ->
                     val s = (r ?: "").trim('"')
-                    if (id == runId && attempts > 12 && resultView.text.toString() == "Checking…") status.text = "Still trying… ($s)"
+                    if (id == runId && attempts > 12 && arrowView.visibility == View.VISIBLE) status.text = "Still trying… ($s)"
                     if (s.startsWith("tap:")) {
                         submitted = true
                         tap(s)
@@ -413,5 +427,56 @@ class CheckView(ctx: android.content.Context) : View(ctx) {
             check.lineTo(cx + r * 0.5f, cy - r * 0.3f)
             c.drawPath(check, paint)
         }
+    }
+}
+
+class ArrowView(ctx: android.content.Context) : View(ctx) {
+    private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        style = android.graphics.Paint.Style.STROKE
+        color = Color.rgb(255, 102, 0)
+        strokeCap = android.graphics.Paint.Cap.ROUND
+        strokeJoin = android.graphics.Paint.Join.ROUND
+    }
+    private var pulse = 1f
+    private var animator: android.animation.ValueAnimator? = null
+
+    fun start() {
+        visibility = VISIBLE
+        animator?.cancel()
+        animator = android.animation.ValueAnimator.ofFloat(0.6f, 1f).apply {
+            duration = 700
+            repeatCount = android.animation.ValueAnimator.INFINITE
+            repeatMode = android.animation.ValueAnimator.REVERSE
+            addUpdateListener {
+                pulse = it.animatedValue as Float
+                invalidate()
+            }
+            start()
+        }
+    }
+
+    fun stop() {
+        animator?.cancel()
+        animator = null
+        visibility = GONE
+    }
+
+    override fun onDetachedFromWindow() {
+        animator?.cancel()
+        super.onDetachedFromWindow()
+    }
+
+    override fun onDraw(c: android.graphics.Canvas) {
+        val size = minOf(width, height) * 0.4f
+        val cx = width / 2f
+        val cy = height / 2f
+        paint.strokeWidth = size * 0.12f
+        paint.alpha = (255 * pulse).toInt()
+        c.save()
+        c.scale(pulse, pulse, cx, cy)
+        c.drawLine(cx - size * 0.5f, cy, cx + size * 0.5f, cy, paint)
+        c.drawLine(cx + size * 0.5f, cy, cx + size * 0.1f, cy - size * 0.4f, paint)
+        c.drawLine(cx + size * 0.5f, cy, cx + size * 0.1f, cy + size * 0.4f, paint)
+        c.restore()
     }
 }
