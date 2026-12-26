@@ -145,31 +145,46 @@ class MainActivity : ComponentActivity() {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setBackgroundColor(navy)
-            setPadding(0, dp(8), 0, dp(16))
+            setPadding(dp(16), dp(8), dp(16), dp(20))
         }
-        val scanBtn = Button(this).apply {
-            text = "Scan again"
-            setTextColor(orange)
-            textSize = 20f
-            setTypeface(typeface, android.graphics.Typeface.BOLD)
-            setBackgroundColor(Color.TRANSPARENT)
-            setOnClickListener { ensureCamera() }
-        }
-        val checkBtn = Button(this).apply {
-            text = "Check"
-            setTextColor(orange)
-            textSize = 20f
-            setTypeface(typeface, android.graphics.Typeface.BOLD)
-            setBackgroundColor(Color.TRANSPARENT)
-            setOnClickListener { check() }
-        }
-        row.addView(scanBtn, LinearLayout.LayoutParams(0, -2, 1f))
-        row.addView(checkBtn, LinearLayout.LayoutParams(0, -2, 1f))
+        val scanBtn = niceButton("Scan again") { ensureCamera() }
+        val checkBtn = niceButton("Check") { check() }
+        row.addView(scanBtn, LinearLayout.LayoutParams(0, dp(56), 1f).apply { marginEnd = dp(8) })
+        row.addView(checkBtn, LinearLayout.LayoutParams(0, dp(56), 1f).apply { marginStart = dp(8) })
         root.addView(row, LinearLayout.LayoutParams(-1, -2))
 
         setContentView(root)
         hideBars()
         ensureCamera()
+    }
+
+    private fun niceButton(label: String, onTap: () -> Unit): Button {
+        val radius = dp(28).toFloat()
+        val normal = android.graphics.drawable.GradientDrawable().apply {
+            shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+            cornerRadius = radius
+            setColor(Color.TRANSPARENT)
+            setStroke(dp(2), orange)
+        }
+        val pressed = android.graphics.drawable.GradientDrawable().apply {
+            shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+            cornerRadius = radius
+            setColor(Color.argb(70, 255, 102, 0))
+            setStroke(dp(2), orange)
+        }
+        val states = android.graphics.drawable.StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_pressed), pressed)
+            addState(intArrayOf(), normal)
+        }
+        return Button(this).apply {
+            text = label
+            setTextColor(orange)
+            textSize = 20f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            background = states
+            stateListAnimator = null
+            setOnClickListener { onTap() }
+        }
     }
 
     private fun ensureCamera() {
