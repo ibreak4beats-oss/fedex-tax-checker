@@ -163,14 +163,12 @@ class MainActivity : ComponentActivity() {
         val normal = android.graphics.drawable.GradientDrawable().apply {
             shape = android.graphics.drawable.GradientDrawable.RECTANGLE
             cornerRadius = radius
-            setColor(Color.TRANSPARENT)
-            setStroke(dp(2), orange)
+            setColor(orange)
         }
         val pressed = android.graphics.drawable.GradientDrawable().apply {
             shape = android.graphics.drawable.GradientDrawable.RECTANGLE
             cornerRadius = radius
-            setColor(Color.argb(70, 255, 102, 0))
-            setStroke(dp(2), orange)
+            setColor(Color.rgb(204, 82, 0))
         }
         val states = android.graphics.drawable.StateListDrawable().apply {
             addState(intArrayOf(android.R.attr.state_pressed), pressed)
@@ -178,7 +176,7 @@ class MainActivity : ComponentActivity() {
         }
         return Button(this).apply {
             text = label
-            setTextColor(orange)
+            setTextColor(navy)
             textSize = 20f
             setTypeface(typeface, android.graphics.Typeface.BOLD)
             background = states
@@ -484,15 +482,14 @@ class ArrowView(ctx: android.content.Context) : View(ctx) {
         val cx = width / 2f
         val cy = height / 2f
         paint.alpha = (255 * pulse).toInt()
-        paint.pathEffect = android.graphics.CornerPathEffect(u * 0.04f)
         val a = android.graphics.Path()
-        a.moveTo(cx - u * 0.5f, cy - u * 0.17f)
-        a.lineTo(cx + u * 0.02f, cy - u * 0.17f)
-        a.lineTo(cx + u * 0.02f, cy - u * 0.47f)
-        a.lineTo(cx + u * 0.5f, cy)
-        a.lineTo(cx + u * 0.02f, cy + u * 0.47f)
-        a.lineTo(cx + u * 0.02f, cy + u * 0.17f)
-        a.lineTo(cx - u * 0.5f, cy + u * 0.17f)
+        a.moveTo(cx - u * 0.4f, cy - u * 0.17f)
+        a.lineTo(cx - u * 0.1f, cy - u * 0.17f)
+        a.lineTo(cx - u * 0.1f, cy - u * 0.45f)
+        a.lineTo(cx + u * 0.4f, cy)
+        a.lineTo(cx - u * 0.1f, cy + u * 0.45f)
+        a.lineTo(cx - u * 0.1f, cy + u * 0.17f)
+        a.lineTo(cx - u * 0.4f, cy + u * 0.17f)
         a.close()
         c.save()
         c.scale(pulse, pulse, cx, cy)
