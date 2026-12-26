@@ -163,12 +163,14 @@ class MainActivity : ComponentActivity() {
         val normal = android.graphics.drawable.GradientDrawable().apply {
             shape = android.graphics.drawable.GradientDrawable.RECTANGLE
             cornerRadius = radius
-            setColor(orange)
+            setColor(Color.TRANSPARENT)
+            setStroke(dp(2), orange)
         }
         val pressed = android.graphics.drawable.GradientDrawable().apply {
             shape = android.graphics.drawable.GradientDrawable.RECTANGLE
             cornerRadius = radius
-            setColor(Color.rgb(160, 65, 0))
+            setColor(Color.argb(80, 204, 85, 0))
+            setStroke(dp(2), orange)
         }
         val states = android.graphics.drawable.StateListDrawable().apply {
             addState(intArrayOf(android.R.attr.state_pressed), pressed)
@@ -176,7 +178,7 @@ class MainActivity : ComponentActivity() {
         }
         return Button(this).apply {
             text = label
-            setTextColor(navy)
+            setTextColor(orange)
             textSize = 20f
             setTypeface(typeface, android.graphics.Typeface.BOLD)
             background = states
