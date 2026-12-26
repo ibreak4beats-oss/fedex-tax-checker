@@ -50,8 +50,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var checkView: CheckView
     private lateinit var arrowView: ArrowView
     private lateinit var num: EditText
-    private val navy = Color.rgb(11, 31, 75)
-    private val orange = Color.rgb(255, 102, 0)
+    private val navy = Color.rgb(7, 20, 55)
+    private val orange = Color.rgb(204, 85, 0)
 
     private val executor = Executors.newSingleThreadExecutor()
     private val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
@@ -168,7 +168,7 @@ class MainActivity : ComponentActivity() {
         val pressed = android.graphics.drawable.GradientDrawable().apply {
             shape = android.graphics.drawable.GradientDrawable.RECTANGLE
             cornerRadius = radius
-            setColor(Color.rgb(204, 82, 0))
+            setColor(Color.rgb(160, 65, 0))
         }
         val states = android.graphics.drawable.StateListDrawable().apply {
             addState(intArrayOf(android.R.attr.state_pressed), pressed)
@@ -411,7 +411,7 @@ class MainActivity : ComponentActivity() {
 class CheckView(ctx: android.content.Context) : View(ctx) {
     private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
         style = android.graphics.Paint.Style.STROKE
-        color = Color.rgb(255, 102, 0)
+        color = Color.rgb(204, 85, 0)
         strokeCap = android.graphics.Paint.Cap.ROUND
         strokeJoin = android.graphics.Paint.Join.ROUND
     }
@@ -446,7 +446,7 @@ class CheckView(ctx: android.content.Context) : View(ctx) {
 class ArrowView(ctx: android.content.Context) : View(ctx) {
     private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
         style = android.graphics.Paint.Style.FILL
-        color = Color.rgb(255, 102, 0)
+        color = Color.rgb(204, 85, 0)
     }
     private var pulse = 1f
     private var animator: android.animation.ValueAnimator? = null
