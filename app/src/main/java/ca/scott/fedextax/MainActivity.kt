@@ -49,6 +49,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var resultView: TextView
     private lateinit var checkView: CheckView
     private lateinit var arrowView: ArrowView
+    private lateinit var boxView: BoxView
     private lateinit var num: EditText
     private val navy = Color.rgb(7, 20, 55)
     private val orange = Color.rgb(204, 85, 0)
@@ -115,6 +116,8 @@ class MainActivity : ComponentActivity() {
         }
         frame.addView(preview, ViewGroup.LayoutParams(-1, -1))
         frame.addView(web, ViewGroup.LayoutParams(-1, -1))
+        boxView = BoxView(this)
+        frame.addView(boxView, ViewGroup.LayoutParams(-1, -1))
         resultView = TextView(this).apply {
             textSize = 34f
             gravity = Gravity.CENTER
@@ -200,6 +203,8 @@ class MainActivity : ComponentActivity() {
         resultView.visibility = View.GONE
         checkView.visibility = View.GONE
         arrowView.stop()
+        boxView.clear()
+        boxView.visibility = View.VISIBLE
         web.visibility = View.GONE
         preview.visibility = View.VISIBLE
         status.text = "Point the camera at the 12-digit tracking number."
@@ -226,22 +231,55 @@ class MainActivity : ComponentActivity() {
             proxy.close()
             return
         }
-        val input = InputImage.fromMediaImage(img, proxy.imageInfo.rotationDegrees)
+        val rot = proxy.imageInfo.rotationDegrees
+        val iw = if (rot % 180 == 0) proxy.width else proxy.height
+        val ih = if (rot % 180 == 0) proxy.height else proxy.width
+        val input = InputImage.fromMediaImage(img, rot)
         recognizer.process(input)
             .addOnSuccessListener { t ->
-                val f = findNumber(t.text)
-                if (f != null) {
+                if (!analyzing) return@addOnSuccessListener
+                val r = findNumberBox(t)
+                if (r != null) {
+                    val f = r.first
+                    val bx = r.second
+                    if (bx != null) boxView.setBox(bx, iw, ih)
                     if (f == lastSeen) runOnUiThread { found(f) } else lastSeen = f
+                } else {
+                    boxView.clear()
                 }
             }
             .addOnCompleteListener { proxy.close() }
     }
 
-    private fun findNumber(text: String): String? {
+    private fun findNumberBox(t: com.google.mlkit.vision.text.Text): Pair<String, android.graphics.Rect?>? {
         val re = Regex("(?<!\\d)(\\d{4})[ \\t]+(\\d{4})[ \\t]+(\\d{4})(?!\\d)")
-        for (line in text.split("\n")) {
-            val m = re.find(line)
-            if (m != null) return m.groupValues[1] + m.groupValues[2] + m.groupValues[3]
+        for (block in t.textBlocks) {
+            for (line in block.lines) {
+                val m = re.find(line.text) ?: continue
+                val g1 = m.groupValues[1]
+                val g2 = m.groupValues[2]
+                val g3 = m.groupValues[3]
+                val els = line.elements
+                var box: android.graphics.Rect? = null
+                var i = 0
+                while (i + 2 < els.size) {
+                    if (els[i].text == g1 && els[i + 1].text == g2 && els[i + 2].text == g3) {
+                        val a = els[i].boundingBox
+                        val b = els[i + 1].boundingBox
+                        val c = els[i + 2].boundingBox
+                        if (a != null && b != null && c != null) {
+                            val u = android.graphics.Rect(a)
+                            u.union(b)
+                            u.union(c)
+                            box = u
+                        }
+                        break
+                    }
+                    i++
+                }
+                if (box == null) box = line.boundingBox
+                return Pair(g1 + g2 + g3, box)
+            }
         }
         return null
     }
@@ -268,6 +306,7 @@ class MainActivity : ComponentActivity() {
         attempts = 0
         submitted = false
         preview.visibility = View.GONE
+        boxView.visibility = View.GONE
         web.visibility = View.VISIBLE
         showChecking()
         status.text = ""
@@ -497,5 +536,43 @@ class ArrowView(ctx: android.content.Context) : View(ctx) {
         c.scale(pulse, pulse, cx, cy)
         c.drawPath(a, paint)
         c.restore()
+    }
+}
+
+class BoxView(ctx: android.content.Context) : View(ctx) {
+    private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        style = android.graphics.Paint.Style.STROKE
+        color = Color.rgb(77, 20, 140)
+        strokeWidth = 6f * ctx.resources.displayMetrics.density
+    }
+    private var box: android.graphics.RectF? = null
+    private var srcW = 1
+    private var srcH = 1
+
+    fun setBox(r: android.graphics.Rect, w: Int, h: Int) {
+        box = android.graphics.RectF(r)
+        srcW = if (w > 0) w else 1
+        srcH = if (h > 0) h else 1
+        invalidate()
+    }
+
+    fun clear() {
+        box = null
+        invalidate()
+    }
+
+    override fun onDraw(c: android.graphics.Canvas) {
+        val b = box ?: return
+        val scale = maxOf(width / srcW.toFloat(), height / srcH.toFloat())
+        val dx = (width - srcW * scale) / 2f
+        val dy = (height - srcH * scale) / 2f
+        val pad = 10f * resources.displayMetrics.density
+        val r = android.graphics.RectF(
+            b.left * scale + dx - pad,
+            b.top * scale + dy - pad,
+            b.right * scale + dx + pad,
+            b.bottom * scale + dy + pad
+        )
+        c.drawRoundRect(r, pad, pad, paint)
     }
 }
