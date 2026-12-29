@@ -269,8 +269,6 @@ class MainActivity : ComponentActivity() {
                 val r = findNumberBox(t)
                 if (r != null) {
                     val f = r.first
-                    val bx = r.second
-                    if (bx != null) boxView.setBox(bx, iw, ih)
                     if (f == lastSeen) runOnUiThread { found(f) } else lastSeen = f
                 } else {
                     boxView.clear()
