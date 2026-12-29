@@ -50,6 +50,11 @@ class MainActivity : ComponentActivity() {
     private lateinit var checkView: CheckView
     private lateinit var arrowView: ArrowView
     private lateinit var boxView: BoxView
+    private lateinit var frownView: FrownView
+    private lateinit var frame: FrameLayout
+    private lateinit var infoBox: LinearLayout
+    private lateinit var nameView: TextView
+    private lateinit var numView: TextView
     private lateinit var num: EditText
     private val navy = Color.rgb(7, 20, 55)
     private val orange = Color.rgb(204, 85, 0)
@@ -106,7 +111,7 @@ class MainActivity : ComponentActivity() {
         }
         root.addView(status, LinearLayout.LayoutParams(-1, -2))
 
-        val frame = FrameLayout(this)
+        frame = FrameLayout(this)
         preview = PreviewView(this)
         web = WebView(this).apply {
             visibility = View.GONE
@@ -132,6 +137,27 @@ class MainActivity : ComponentActivity() {
         frame.addView(checkView, ViewGroup.LayoutParams(-1, -1))
         arrowView = ArrowView(this).apply { visibility = View.GONE }
         frame.addView(arrowView, ViewGroup.LayoutParams(-1, -1))
+        frownView = FrownView(this).apply { visibility = View.GONE }
+        frame.addView(frownView, ViewGroup.LayoutParams(-1, -1))
+        nameView = TextView(this).apply {
+            textSize = 30f
+            gravity = Gravity.CENTER
+            setTextColor(orange)
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+        }
+        numView = TextView(this).apply {
+            textSize = 26f
+            gravity = Gravity.CENTER
+            setTextColor(orange)
+        }
+        infoBox = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            visibility = View.GONE
+            addView(nameView, LinearLayout.LayoutParams(-2, -2))
+            addView(numView, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(6) })
+        }
+        frame.addView(infoBox, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
         root.addView(frame, LinearLayout.LayoutParams(-1, 0, 1f))
 
         num = EditText(this).apply {
@@ -203,6 +229,8 @@ class MainActivity : ComponentActivity() {
         resultView.visibility = View.GONE
         checkView.visibility = View.GONE
         arrowView.stop()
+        frownView.stop()
+        infoBox.visibility = View.GONE
         boxView.clear()
         boxView.visibility = View.VISIBLE
         web.visibility = View.GONE
@@ -315,6 +343,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun showChecking() {
+        frownView.stop()
+        infoBox.visibility = View.GONE
         checkView.visibility = View.GONE
         resultView.text = ""
         resultView.setBackgroundColor(navy)
@@ -322,8 +352,26 @@ class MainActivity : ComponentActivity() {
         arrowView.start()
     }
 
+    private fun showInfo(name: String, n: String) {
+        nameView.text = name
+        numView.text = n.chunked(4).joinToString(" ")
+        val r = minOf(frame.width, frame.height) * 0.275f
+        infoBox.translationY = r + dp(80)
+        infoBox.visibility = View.VISIBLE
+    }
+
+    private fun showFrown() {
+        arrowView.stop()
+        checkView.visibility = View.GONE
+        resultView.text = ""
+        resultView.setBackgroundColor(navy)
+        resultView.visibility = View.VISIBLE
+        frownView.start()
+    }
+
     private fun showMark(cross: Boolean) {
         arrowView.stop()
+        frownView.stop()
         resultView.text = ""
         resultView.setBackgroundColor(navy)
         resultView.visibility = View.VISIBLE
@@ -332,7 +380,9 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun showBanner(text: String) {
+        infoBox.visibility = View.GONE
         arrowView.stop()
+        frownView.stop()
         checkView.visibility = View.GONE
         resultView.text = text
         resultView.setBackgroundColor(navy)
@@ -351,9 +401,12 @@ class MainActivity : ComponentActivity() {
             val text = decode(raw).uppercase()
             val result = classify(text)
             if (result != null) {
-                if (result == "PAID") showMark(false)
-                else if (result.startsWith("NUMBER NOT FOUND")) showMark(true)
-                else showBanner(result + "\n\n" + n)
+                when (result) {
+                    "PAID", "EXPIRED" -> showMark(false)
+                    "NOTFOUND", "FAILED" -> showMark(true)
+                    else -> showFrown()
+                }
+                showInfo(labelFor(result), n)
                 status.text = "Result for $n. Tap Scan again for another."
                 return@evaluateJavascript
             }
@@ -383,11 +436,19 @@ class MainActivity : ComponentActivity() {
 
     private fun classify(t: String): String? = when {
         t.contains("PAYMENT COMPLETED") || t.contains("ALREADY PAID") -> "PAID"
-        t.contains("PAYMENT PENDING") -> "TAX OWING (payment pending)"
-        t.contains("PAYMENT FAILED") -> "PAYMENT FAILED"
-        t.contains("EXPIRED") -> "LINK EXPIRED"
-        t.contains("PLEASE MAKE SURE THE TRACKING NUMBER") -> "NUMBER NOT FOUND. Check the digits."
+        t.contains("PAYMENT PENDING") -> "PENDING"
+        t.contains("PAYMENT FAILED") -> "FAILED"
+        t.contains("EXPIRED") -> "EXPIRED"
+        t.contains("PLEASE MAKE SURE THE TRACKING NUMBER") -> "NOTFOUND"
         else -> null
+    }
+
+    private fun labelFor(code: String): String = when (code) {
+        "PAID" -> "Payment Completed"
+        "PENDING" -> "Payment Pending"
+        "FAILED" -> "Payment Failed"
+        "EXPIRED" -> "Link Expired"
+        else -> "Number Not Found"
     }
 
     private fun tap(s: String) {
@@ -574,5 +635,84 @@ class BoxView(ctx: android.content.Context) : View(ctx) {
             b.bottom * scale + dy + pad
         )
         c.drawRoundRect(r, pad, pad, paint)
+    }
+}
+
+class FrownView(ctx: android.content.Context) : View(ctx) {
+    private val stroke = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        style = android.graphics.Paint.Style.STROKE
+        color = Color.rgb(204, 85, 0)
+        strokeCap = android.graphics.Paint.Cap.ROUND
+    }
+    private val fill = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        style = android.graphics.Paint.Style.FILL
+        color = Color.rgb(204, 85, 0)
+    }
+    private var running = false
+    private var startTime = 0L
+
+    fun start() {
+        visibility = VISIBLE
+        startTime = android.os.SystemClock.uptimeMillis()
+        running = true
+        invalidate()
+    }
+
+    fun stop() {
+        running = false
+        visibility = GONE
+    }
+
+    private fun ease(t: Float): Float {
+        val x = t.coerceIn(0f, 1f)
+        return 1f - (1f - x) * (1f - x) * (1f - x)
+    }
+
+    override fun onDraw(c: android.graphics.Canvas) {
+        if (!running) return
+        val f = (android.os.SystemClock.uptimeMillis() - startTime) / 45f
+        val size = minOf(width, height) * 0.55f
+        val cx = width / 2f
+        val cy = height / 2f
+        val bob = if (f >= 34f) Math.sin(((f - 34f) / 30f) * 2.0 * Math.PI).toFloat() * 0.012f else 0f
+        val r = size / 2f * (1f + bob)
+        val sw = size * 0.07f
+
+        stroke.strokeWidth = sw
+        val p = ease(f / 16f)
+        if (p > 0f) {
+            c.drawArc(cx - r, cy - r, cx + r, cy + r, -90f, 359.5f * p, false, stroke)
+        }
+
+        val e = ease((f - 14f) / 6f)
+        if (e > 0f) {
+            val er = r * 0.085f * e
+            c.drawCircle(cx - r * 0.33f, cy - r * 0.2f, er, fill)
+            c.drawCircle(cx + r * 0.33f, cy - r * 0.2f, er, fill)
+        }
+
+        val m = ease((f - 20f) / 14f)
+        if (m > 0f) {
+            val mr = r * 0.4f
+            val mcy = cy + r * 0.55f
+            stroke.strokeWidth = sw * 0.8f
+            c.drawArc(cx - mr, mcy - mr, cx + mr, mcy + mr, 225f, 90f * m, false, stroke)
+        }
+
+        if (f >= 38f) {
+            val t = ((f - 38f) % 26f) / 26f
+            val tx = cx + r * 0.33f
+            val ty = cy - r * 0.2f + r * 0.14f + t * r * 0.55f
+            val tr = r * 0.05f * (1f - 0.4f * t)
+            c.drawCircle(tx, ty, tr, fill)
+            val drop = android.graphics.Path()
+            drop.moveTo(tx, ty - tr * 2.2f)
+            drop.lineTo(tx - tr * 0.9f, ty - tr * 0.4f)
+            drop.lineTo(tx + tr * 0.9f, ty - tr * 0.4f)
+            drop.close()
+            c.drawPath(drop, fill)
+        }
+
+        postInvalidateOnAnimation()
     }
 }
