@@ -1,4 +1,4 @@
-package ca.scott.fedextax
+Releaspackage ca.scott.fedextax
 
 import android.Manifest
 import android.annotation.SuppressLint
@@ -358,13 +358,13 @@ class MainActivity : ComponentActivity() {
         infoBox.visibility = View.VISIBLE
     }
 
-    private fun showFrown() {
+    private fun showFace(happy: Boolean) {
         arrowView.stop()
         checkView.visibility = View.GONE
         resultView.text = ""
         resultView.setBackgroundColor(navy)
         resultView.visibility = View.VISIBLE
-        frownView.start()
+        frownView.start(happy)
     }
 
     private fun showMark(cross: Boolean) {
@@ -400,9 +400,10 @@ class MainActivity : ComponentActivity() {
             val result = classify(text)
             if (result != null) {
                 when (result) {
-                    "PAID", "EXPIRED" -> showMark(false)
+                    "PAID" -> showFace(true)
+                    "EXPIRED" -> showMark(false)
                     "NOTFOUND", "FAILED" -> showMark(true)
-                    else -> showFrown()
+                    else -> showFace(false)
                 }
                 showInfo(labelFor(result), n)
                 status.text = "Result for $n. Tap Scan again for another."
@@ -646,10 +647,16 @@ class FrownView(ctx: android.content.Context) : View(ctx) {
         style = android.graphics.Paint.Style.FILL
         color = Color.rgb(204, 85, 0)
     }
+    private val tearPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        style = android.graphics.Paint.Style.FILL
+        color = Color.rgb(77, 20, 140)
+    }
     private var running = false
+    private var happy = false
     private var startTime = 0L
 
-    fun start() {
+    fun start(isHappy: Boolean) {
+        happy = isHappy
         visibility = VISIBLE
         startTime = android.os.SystemClock.uptimeMillis()
         running = true
@@ -691,26 +698,32 @@ class FrownView(ctx: android.content.Context) : View(ctx) {
 
         val m = ease((f - 20f) / 14f)
         if (m > 0f) {
-            val mr = r * 0.4f
-            val mcy = cy + r * 0.55f
             stroke.strokeWidth = sw * 0.8f
-            c.drawArc(cx - mr, mcy - mr, cx + mr, mcy + mr, 225f, 90f * m, false, stroke)
+            if (happy) {
+                val mr = r * 0.45f
+                val mcy = cy - r * 0.05f
+                c.drawArc(cx - mr, mcy - mr, cx + mr, mcy + mr, 135f, -90f * m, false, stroke)
+            } else {
+                val mr = r * 0.4f
+                val mcy = cy + r * 0.55f
+                c.drawArc(cx - mr, mcy - mr, cx + mr, mcy + mr, 225f, 90f * m, false, stroke)
+            }
         }
 
-        if (f >= 38f) {
+        if (!happy && f >= 38f) {
             val t = ((f - 38f) % 26f) / 26f
             val tx = cx + r * 0.33f
             val ty = cy - r * 0.2f + r * 0.14f + t * r * 0.55f
             val tr = r * 0.05f * (1f - 0.4f * t)
-            c.drawCircle(tx, ty, tr, fill)
+            c.drawCircle(tx, ty, tr, tearPaint)
             val drop = android.graphics.Path()
             drop.moveTo(tx, ty - tr * 2.2f)
             drop.lineTo(tx - tr * 0.9f, ty - tr * 0.4f)
             drop.lineTo(tx + tr * 0.9f, ty - tr * 0.4f)
             drop.close()
-            c.drawPath(drop, fill)
+            c.drawPath(drop, tearPaint)
         }
 
         postInvalidateOnAnimation()
     }
-}
+}ed on: 1996-01-01
